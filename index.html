@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Groceries</title>
+<meta name="description" content="Grocery list that learns what you buy">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Groceries">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --bg:#f2f2f7; --card:#fff; --ink:#000; --muted:#6e6e73; --faint:#aeaeb2; --line:rgba(60,60,67,.18);
+  --fill:rgba(118,118,128,.12); --accent:#248a3d; --accent2:#34c759; --accent-soft:rgba(52,199,89,.14);
+  --danger:#ff3b30; --bar:rgba(249,249,249,.86); --chip:#fff; --shadow:0 1px 2px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#000; --card:#1c1c1e; --ink:#fff; --muted:#98989f; --faint:#636366; --line:rgba(84,84,88,.6);
+    --fill:rgba(118,118,128,.24); --accent:#30d158; --accent2:#30d158; --accent-soft:rgba(48,209,88,.18);
+    --danger:#ff453a; --bar:rgba(22,22,24,.86); --chip:#2c2c2e; --shadow:none;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:17px;line-height:1.3;-webkit-text-size-adjust:100%;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  min-height:100vh;min-height:100dvh;overscroll-behavior-y:none;
+}
+button,input,textarea{font:inherit;color:inherit}
+button{touch-action:manipulation;cursor:pointer;border:0;background:none;padding:0}
+main{max-width:600px;margin:0 auto;padding:0 16px calc(150px + env(safe-area-inset-bottom))}
+.view{display:none}.view.active{display:block}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:14px 4px 6px}
+h1{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:.3px;margin:0}
+.sub{color:var(--muted);font-size:15px;margin:2px 4px 8px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;
+  background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:15px;white-space:nowrap}
+.pill:active{opacity:.6}
+/* add bar */
+.addbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 4px;margin:0 -16px;padding-left:16px;padding-right:16px;
+  padding-top:max(8px, env(safe-area-inset-top));margin-top:calc(-1 * env(safe-area-inset-top))}
+.addrow{display:flex;gap:8px}
+.field{display:flex;align-items:center;background:var(--card);border-radius:12px;box-shadow:var(--shadow);min-height:50px;flex:1;min-width:0}
+.field input{border:0;outline:0;background:transparent;width:100%;min-width:0;padding:0 14px;height:50px;font-size:17px}
+.field.qty{flex:0 0 76px}
+.field.qty input{text-align:center;padding:0 6px}
+.addbtn{flex:0 0 50px;height:50px;border-radius:12px;background:var(--accent);color:#fff;font-size:30px;line-height:1;font-weight:400;display:flex;align-items:center;justify-content:center}
+.addbtn:active{opacity:.7}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.sugg-label{font-size:13px;color:var(--muted);margin:8px 4px 0;text-transform:uppercase;letter-spacing:.3px}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:999px;background:var(--chip);box-shadow:var(--shadow);border:1px solid var(--line);
+  font-size:16px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip b{font-weight:600}
+.chip .plus{color:var(--accent);font-weight:700}
+.chip:active{background:var(--accent-soft)}
+/* grouped list */
+.group{background:var(--card);border-radius:12px;overflow:hidden;box-shadow:var(--shadow);margin:10px 0}
+.ghead{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin:18px 16px 6px}
+.item{position:relative;overflow:hidden;touch-action:pan-y}
+.item + .item .row{border-top:.5px solid var(--line)}
+.item .del-bg{position:absolute;inset:0;background:var(--danger);color:#fff;display:flex;align-items:center;justify-content:flex-end;padding-right:22px;font-weight:600;visibility:hidden}
+.item.swiping .del-bg{visibility:visible}
+.row{position:relative;display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 6px 6px 14px;background:var(--card);transition:transform .2s ease}
+.row.drag{transition:none}
+.check{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--faint);display:flex;align-items:center;justify-content:center}
+.checked .check{background:var(--accent2);border-color:var(--accent2)}
+.check svg{width:16px;height:16px;opacity:0}
+.checked .check svg{opacity:1}
+.label{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;text-align:left;min-height:44px}
+.name{font-size:17px;word-break:break-word}
+.meta{font-size:13px;color:var(--muted);margin-top:1px}
+.checked .name{color:var(--faint);text-decoration:line-through}
+.qtag{flex:none;font-size:15px;color:var(--muted);background:var(--fill);border-radius:8px;padding:3px 8px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.checked .qtag{opacity:.5}
+.x{flex:none;width:44px;height:44px;border-radius:50%;color:var(--faint);font-size:22px;display:flex;align-items:center;justify-content:center}
+.x:active{background:var(--fill)}
+.tapzone{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:44px;text-align:left}
+.empty{text-align:center;color:var(--muted);padding:40px 20px 20px}
+.empty .big{font-size:48px}
+.empty p{margin:8px 0}
+.actions{display:flex;gap:10px;margin:14px 0}
+.btn{flex:1;min-height:50px;border-radius:12px;background:var(--card);box-shadow:var(--shadow);font-weight:600;color:var(--accent);font-size:17px;padding:0 12px}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.danger{color:var(--danger)}
+.btn:active{opacity:.6}
+.btn:disabled{opacity:.4}
+/* history */
+.search{display:flex;align-items:center;background:var(--fill);border-radius:10px;min-height:40px;padding:0 10px;margin:6px 0 4px}
+.search input{border:0;outline:0;background:transparent;width:100%;height:40px;font-size:17px;padding:0 6px}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:10px 0 0}
+.seg button{flex:1;min-height:34px;border-radius:7px;font-size:14px;font-weight:600;color:var(--ink)}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.hrow{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 14px;width:100%;text-align:left}
+.group .hrow + .hrow{border-top:.5px solid var(--line)}
+.hrow:active{background:var(--fill)}
+.rank{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
+.hadd{flex:none;color:var(--accent);font-size:15px;font-weight:600}
+.hadd.on{color:var(--faint)}
+/* settings */
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:10px 16px;width:100%;text-align:left;font-size:17px}
+.group .srow + .srow{border-top:.5px solid var(--line)}
+button.srow{color:var(--accent)}
+button.srow.danger{color:var(--danger)}
+button.srow:active{background:var(--fill)}
+.srow .v{color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin:6px 16px 0}
+textarea{width:100%;min-height:110px;border:0;outline:0;background:transparent;padding:12px 16px;font-family:ui-monospace,Menlo,monospace;font-size:13px;resize:vertical}
+/* tab bar */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:space-around;background:var(--bar);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);
+  padding:4px env(safe-area-inset-right) max(6px, env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+nav.tabs button{flex:1;max-width:160px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:50px;justify-content:center;color:var(--faint);font-size:11px;font-weight:500}
+nav.tabs button.on{color:var(--accent)}
+nav.tabs svg{width:26px;height:26px}
+.badge{position:absolute;margin-left:22px;margin-top:-4px;background:var(--danger);color:#fff;font-size:11px;border-radius:9px;min-width:18px;height:18px;line-height:18px;padding:0 5px}
+/* toast */
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(76px + env(safe-area-inset-bottom));z-index:20;
+  background:rgba(40,40,42,.96);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;
+  font-size:15px;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+body.on-list .toast{bottom:calc(142px + env(safe-area-inset-bottom))}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
+.toast button{color:#7ee2a0;font-weight:700;min-height:36px;padding:0 8px}
+@keyframes flash{0%{background:var(--accent-soft)}100%{background:var(--card)}}
+.flash .row{animation:flash 1s ease}
+/* scan FAB */
+.fab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(72px + env(safe-area-inset-bottom));z-index:9;
+  display:flex;align-items:center;gap:8px;height:58px;padding:0 22px 0 18px;border-radius:29px;background:var(--accent);color:#fff;
+  font-size:18px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.fab svg{width:26px;height:26px}
+.fab:active{transform:scale(.96)}
+body:not(.on-list) .fab{display:none}
+/* scanner */
+.scanner{position:fixed;inset:0;z-index:30;background:#000;color:#fff;display:flex;flex-direction:column}
+.scanner video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left));
+  background:linear-gradient(rgba(0,0,0,.65),rgba(0,0,0,0))}
+.scan-top .ttl{font-size:17px;font-weight:600}
+.scan-top .ttl small{display:block;font-weight:400;font-size:13px;opacity:.8}
+.sbtn{min-height:44px;padding:0 18px;border-radius:22px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;font-size:17px;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.sbtn.done{background:var(--accent2);color:#fff}
+.sbtn:active{opacity:.7}
+.finder{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:min(84vw,420px);height:min(34vw,170px);z-index:1;
+  border-radius:16px;box-shadow:0 0 0 200vmax rgba(0,0,0,.38);border:3px solid rgba(255,255,255,.9);transition:border-color .15s,background .15s}
+.finder::after{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:rgba(255,59,48,.85);animation:laser 1.6s ease-in-out infinite}
+@keyframes laser{0%,100%{transform:translateY(-40px)}50%{transform:translateY(40px)}}
+.finder.hit{border-color:var(--accent2);background:rgba(52,199,89,.28)}
+.finder.hit::after{display:none}
+.scan-status{position:absolute;left:0;right:0;top:calc(42% + min(17vw,85px) + 18px);z-index:2;text-align:center;font-size:15px;padding:0 24px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.scan-bottom{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:14px calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.7))}
+.scan-feed{display:flex;align-items:center;gap:10px;min-height:52px;border-radius:14px;background:rgba(28,28,30,.92);padding:8px 8px 8px 14px;margin-bottom:10px;font-size:16px}
+.scan-feed .msg{flex:1;min-width:0}
+.scan-feed.ok{background:rgba(36,138,61,.95)}
+.scan-feed button{min-height:40px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.2);color:#fff;font-weight:600;font-size:15px}
+.manual{display:flex;gap:8px}
+.manual input{flex:1;min-width:0;height:46px;border-radius:12px;border:0;outline:0;padding:0 14px;background:rgba(255,255,255,.16);color:#fff;font-size:17px}
+.manual input::placeholder{color:rgba(255,255,255,.6)}
+/* picker sheet */
+.sheet-back{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+.sheet{width:100%;max-height:86%;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;
+  padding:8px 16px calc(16px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--faint);margin:0 auto 10px}
+.sheet h2{font-size:20px;margin:4px 0 2px}
+.sheet .code{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--muted)}
+.prod{margin:10px 0 4px;padding:12px 14px;border-radius:12px;background:var(--card);font-size:16px}
+.prod .pn{font-weight:600}
+.prod .pb{color:var(--muted);font-size:14px}
+.opt{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 14px;width:100%;text-align:left;font-size:17px}
+.group .opt + .opt{border-top:.5px solid var(--line)}
+.radio{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--faint)}
+.opt.sel .radio{border:7px solid var(--accent)}
+.opt .best{margin-left:auto;font-size:12px;color:var(--accent);font-weight:600;text-transform:uppercase}
+.sheet .btn{width:100%;margin-top:10px}
+.sheet .field{margin-top:6px}
+.skip{display:block;margin:12px auto 0;color:var(--muted);min-height:44px;padding:0 20px;font-size:16px}
+</style>
+</head>
+<body>
+<main>
+  <!-- ============ LIST ============ -->
+  <section id="view-list" class="view active">
+    <div class="top">
+      <h1>Groceries</h1>
+      <button class="pill" id="usualsBtn" aria-label="Add my usuals">✨ Add my usuals</button>
+    </div>
+    <div class="sub" id="listSub">Your list is empty</div>
+    <div class="addbar">
+      <form id="addForm" class="addrow" autocomplete="off">
+        <label class="field"><input id="itemInput" type="text" placeholder="Add an item" enterkeyhint="done" autocapitalize="sentences" autocorrect="off" spellcheck="false" aria-label="Item name"></label>
+        <label class="field qty"><input id="qtyInput" type="text" placeholder="Qty" enterkeyhint="done" autocorrect="off" aria-label="Quantity (optional)"></label>
+        <button class="addbtn" type="submit" aria-label="Add">+</button>
+      </form>
+      <div id="suggWrap" hidden>
+        <div class="sugg-label" id="suggLabel">Suggestions</div>
+        <div class="chips" id="suggChips"></div>
+      </div>
+    </div>
+    <div id="listWrap"></div>
+    <div class="actions" id="listActions" hidden>
+      <button class="btn" id="clearBtn">Clear checked</button>
+      <button class="btn primary" id="doneBtn">Done shopping</button>
+    </div>
+  </section>
+
+  <!-- ============ HISTORY ============ -->
+  <section id="view-history" class="view">
+    <div class="top"><h1>History</h1><button class="pill" id="histEdit" hidden>Edit</button></div>
+    <div class="sub" id="histSub"></div>
+    <div class="search"><span aria-hidden="true" style="color:var(--muted)">⌕</span><input id="histSearch" type="search" placeholder="Search history" autocorrect="off" autocapitalize="off"></div>
+    <div class="seg" id="histSort"><button data-sort="freq" class="on">Most bought</button><button data-sort="recent">Recent</button></div>
+    <div id="histWrap"></div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="view-settings" class="view">
+    <div class="top"><h1>Settings</h1></div>
+    <div class="ghead">Your data</div>
+    <div class="group">
+      <div class="srow"><span>Items in history</span><span class="v" id="stItems">0</span></div>
+      <div class="srow"><span>Shopping trips</span><span class="v" id="stTrips">0</span></div>
+      <div class="srow"><span>Items on list</span><span class="v" id="stList">0</span></div>
+      <div class="srow"><span>Saved barcodes</span><span class="v" id="stCodes">0</span></div>
+    </div>
+    <div class="note">Everything is stored only on this iPhone — no account, no server. Back it up now and then.</div>
+
+    <div class="ghead">Backup</div>
+    <div class="group">
+      <button class="srow" id="exportBtn">Export backup (.json)</button>
+      <button class="srow" id="copyBtn">Copy backup to clipboard</button>
+      <button class="srow" id="importFileBtn">Import from file…</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json,.json,text/plain" hidden>
+    <div class="ghead">Or paste a backup</div>
+    <div class="group">
+      <textarea id="importText" placeholder='Paste backup JSON here…' autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button class="srow" id="importTextBtn" style="border-top:.5px solid var(--line)">Import pasted backup</button>
+    </div>
+    <div class="note">Importing replaces the list and history on this device.</div>
+
+    <div class="ghead">Danger zone</div>
+    <div class="group">
+      <button class="srow danger" id="wipeCodesBtn">Forget saved barcodes</button>
+      <button class="srow danger" id="wipeHistBtn">Clear history &amp; suggestions</button>
+      <button class="srow danger" id="wipeAllBtn">Erase everything</button>
+    </div>
+    <div class="note" id="verNote">Groceries · works offline</div>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button data-view="list" class="on" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span id="tabBadge" class="badge" hidden></span>List</button>
+  <button data-view="history" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>History</button>
+  <button data-view="settings" role="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</nav>
+
+<button class="fab" id="scanBtn" aria-label="Scan barcodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg>Scan</button>
+
+<div class="scanner" id="scanner" hidden>
+  <video id="scanVideo" playsinline muted autoplay></video>
+  <div class="scan-top">
+    <div class="ttl">Scan to check off<small id="scanLeft"></small></div>
+    <button class="sbtn done" id="scanDone">Done</button>
+  </div>
+  <div class="finder" id="finder"></div>
+  <div class="scan-status" id="scanStatus">Starting camera…</div>
+  <div class="scan-bottom">
+    <div class="scan-feed" id="scanFeed" hidden><span class="msg" id="scanMsg"></span><button id="scanWrong" hidden>Wrong item?</button></div>
+    <form class="manual" id="manualForm" autocomplete="off"><input id="manualCode" inputmode="numeric" pattern="[0-9]*" placeholder="Or type the barcode number" enterkeyhint="go" aria-label="Barcode number"><button class="sbtn" type="submit">Go</button></form>
+  </div>
+  <div class="sheet-back" id="pickerBack" hidden>
+    <div class="sheet" id="picker" role="dialog" aria-label="New barcode">
+      <div class="grab"></div>
+      <h2>New barcode</h2>
+      <div class="code" id="pkCode"></div>
+      <div class="prod" id="pkProd"></div>
+      <div id="pkMatchWrap">
+        <div class="ghead" style="margin-left:4px">Match to list item</div>
+        <div class="group" id="pkList"></div>
+        <button class="btn primary" id="pkMatch" disabled>Match &amp; check off</button>
+      </div>
+      <div class="ghead" style="margin-left:4px">Or add as new item</div>
+      <div class="addrow"><label class="field"><input id="pkName" type="text" placeholder="Item name" autocorrect="off" autocapitalize="sentences" enterkeyhint="done" aria-label="New item name"></label></div>
+      <button class="btn" id="pkAdd">Add as new item &amp; check off</button>
+      <button class="skip" id="pkSkip">Skip this barcode</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastAct" hidden>Undo</button></div>
+
+<script>
+(function(){
+"use strict";
+var KEY = "groceries.v1";
+var DAY = 86400000;
+var MAX_TRIPS = 200;
+
+/* ---------------- state ---------------- */
+function blank(){ return { v:1, list:[], history:{}, trips:[], co:{}, barcodes:{} }; }
+function load(){
+  try {
+    var s = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (s && s.v === 1 && Array.isArray(s.list)) { s.history = s.history || {}; s.trips = s.trips || []; s.co = s.co || {}; s.barcodes = s.barcodes || {}; return s; }
+  } catch(e){}
+  return blank();
+}
+var S = load();
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ toast("Couldn't save — storage full?"); } }
+if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch(e){} }
+
+function now(){ return Date.now(); }
+function norm(s){ return String(s || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9%&.\- ]+/g, " ").replace(/\s+/g, " ").trim(); }
+function uid(){ return now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function tidy(s){ s = String(s || "").replace(/\s+/g, " ").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+/* ---------------- history ---------------- */
+function hEntry(name){
+  var k = norm(name); if (!k) return null;
+  var h = S.history[k];
+  if (!h) h = S.history[k] = { name: tidy(name), added:0, bought:0, trips:0, lastAdded:0, lastBought:0 };
+  return h;
+}
+function freq(h){ return h.bought + 0.5 * h.added + h.trips; }
+function lastSeen(h){ return Math.max(h.lastBought || 0, h.lastAdded || 0); }
+function onList(k){ for (var i = 0; i < S.list.length; i++) if (norm(S.list[i].name) === k) return S.list[i]; return null; }
+
+/* ---------------- list ops ---------------- */
+function parseEntry(text, qty){
+  text = String(text || "").trim(); qty = String(qty || "").trim();
+  if (!qty) {
+    var m = text.match(/^(\d+(?:\.\d+)?)\s*(?:x\s+)?(.+)$/i) || null;           // "2 milk", "2x milk"
+    var m2 = text.match(/^(.+?)\s+(?:x\s*(\d+)|(\d+)\s*x)$/i);                    // "milk x2", "milk 2x"
+    if (m && isNaN(Number(m[2]))) { qty = m[1]; text = m[2]; }
+    else if (m2) { qty = m2[2] || m2[3]; text = m2[1]; }
+  }
+  return { name: tidy(text), qty: qty };
+}
+var lastAddedKey = null;
+function addItem(name, qty, opts){
+  opts = opts || {};
+  var e = parseEntry(name, qty); if (!e.name) return null;
+  var k = norm(e.name); if (!k) return null;
+  var existing = onList(k), t = now();
+  if (existing) {
+    if (e.qty) existing.qty = e.qty;
+    if (existing.checked) { unrecordBought(existing); existing.checked = false; existing.checkedAt = 0; existing.addedAt = t; }
+    flashId = existing.id;
+  } else {
+    var it = { id: uid(), name: (S.history[k] && !opts.keepTyped ? S.history[k].name : e.name), qty: e.qty, checked:false, addedAt:t, checkedAt:0 };
+    S.list.push(it);
+    var h = hEntry(it.name); h.added++; h.lastAdded = t; h.name = it.name;
+    flashId = it.id;
+  }
+  lastAddedKey = k;
+  save(); return k;
+}
+function recordBought(it){
+  var h = hEntry(it.name); it._prevLB = h.lastBought; h.bought++; h.lastBought = now();
+}
+function unrecordBought(it){
+  var h = S.history[norm(it.name)]; if (!h) return;
+  h.bought = Math.max(0, h.bought - 1); h.lastBought = it._prevLB || 0; delete it._prevLB;
+}
+function toggle(id){
+  var it = find(id); if (!it) return;
+  it.checked = !it.checked;
+  if (it.checked) { it.checkedAt = now(); recordBought(it); } else { it.checkedAt = 0; unrecordBought(it); }
+  save(); render();
+}
+function find(id){ for (var i = 0; i < S.list.length; i++) if (S.list[i].id === id) return S.list[i]; return null; }
+function removeItem(id){
+  var idx = -1; for (var i = 0; i < S.list.length; i++) if (S.list[i].id === id) idx = i;
+  if (idx < 0) return;
+  var it = S.list.splice(idx, 1)[0];
+  save(); render();
+  toast("Deleted " + it.name, "Undo", function(){ S.list.splice(Math.min(idx, S.list.length), 0, it); save(); render(); });
+}
+function clearChecked(){
+  var gone = S.list.filter(function(i){ return i.checked; });
+  if (!gone.length) return;
+  var before = S.list.slice();
+  S.list = S.list.filter(function(i){ return !i.checked; });
+  save(); render();
+  toast("Cleared " + gone.length + " checked", "Undo", function(){ S.list = before; save(); render(); });
+}
+function doneShopping(){
+  var got = S.list.filter(function(i){ return i.checked; });
+  if (!got.length) { toast("Check off what you bought first"); return; }
+  var left = S.list.length - got.length;
+  if (!confirm("Done shopping?\n\nArchive " + got.length + " checked item" + (got.length > 1 ? "s" : "") + " as one trip." + (left ? "\n" + left + " unchecked item" + (left > 1 ? "s stay" : " stays") + " on the list." : ""))) return;
+  var keys = [], seen = {};
+  got.forEach(function(i){ var k = norm(i.name); if (k && !seen[k]) { seen[k] = 1; keys.push(k); var h = hEntry(i.name); h.trips++; } });
+  // co-occurrence: every pair bought on this trip
+  for (var a = 0; a < keys.length; a++) for (var b = 0; b < keys.length; b++) if (a !== b) {
+    var A = S.co[keys[a]] || (S.co[keys[a]] = {}); A[keys[b]] = (A[keys[b]] || 0) + 1;
+  }
+  S.trips.push({ at: now(), items: keys });
+  if (S.trips.length > MAX_TRIPS) S.trips = S.trips.slice(-MAX_TRIPS);
+  S.list = S.list.filter(function(i){ return !i.checked; });
+  lastAddedKey = null;
+  save(); render();
+  toast("Trip saved · " + keys.length + " item" + (keys.length > 1 ? "s" : "") + " added to history");
+}
+
+/* ---------------- "AI": fuzzy match + ranking ---------------- */
+function dist(a, b){ // Damerau-Levenshtein (optimal string alignment)
+  var m = a.length, n = b.length, d = [], i, j;
+  for (i = 0; i <= m; i++) { d[i] = [i]; } for (j = 0; j <= n; j++) d[0][j] = j;
+  for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+    var c = a[i-1] === b[j-1] ? 0 : 1;
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + c);
+    if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) d[i][j] = Math.min(d[i][j], d[i-2][j-2] + 1);
+  }
+  return d[m][n];
+}
+function subseq(q, s){ var i = 0; for (var j = 0; j < s.length && i < q.length; j++) if (s[j] === q[i]) i++; return i === q.length; }
+function matchScore(q, name){
+  var n = norm(name); if (!q || !n) return 0;
+  if (n === q) return 1.05;
+  if (n.indexOf(q) === 0) return 1;
+  var words = n.split(/[\s\-]+/);
+  for (var w = 1; w < words.length; w++) if (words[w].indexOf(q) === 0) return 0.85;
+  if (n.indexOf(q) > 0) return 0.6;
+  if (q.length >= 3) { // typo tolerance against the prefix of the name or any word
+    var allow = q.length >= 6 ? 2 : 1, best = 9;
+    [n].concat(words).forEach(function(s){ best = Math.min(best, dist(q, s.slice(0, q.length)), dist(q, s.slice(0, q.length + 1)), dist(q, s.slice(0, Math.max(1, q.length - 1)))); });
+    if (best <= allow) return 0.55 - 0.1 * best;
+  }
+  if (q.length >= 2 && q[0] === n[0] && subseq(q.replace(/ /g, ""), n.replace(/ /g, ""))) return 0.3;
+  return 0;
+}
+function popularity(h, maxF){
+  var f = maxF > 0 ? Math.log(1 + freq(h)) / Math.log(1 + maxF) : 0;
+  var days = (now() - lastSeen(h)) / DAY;
+  var r = Math.exp(-Math.max(0, days) / 21);      // recency, ~3-week half-life-ish
+  return 0.6 * f + 0.4 * r;
+}
+function maxFreq(){ var m = 0; for (var k in S.history) m = Math.max(m, freq(S.history[k])); return m; }
+function suggest(query, limit){
+  var q = norm(query); if (!q) return [];
+  var mf = maxFreq(), out = [];
+  for (var k in S.history) {
+    var h = S.history[k]; var it = onList(k);
+    if (it && !it.checked) continue;
+    var m = matchScore(q, h.name); if (!m) continue;
+    out.push({ k:k, h:h, s: m * (0.35 + 0.65 * popularity(h, mf)) });
+  }
+  out.sort(function(a, b){ return b.s - a.s || freq(b.h) - freq(a.h); });
+  return out.slice(0, limit || 8);
+}
+function together(keys, limit){
+  // Items that historically appeared on the same trip as `keys`, weighted by how often (confidence), excluding what's on the list.
+  var score = {};
+  keys.forEach(function(k, idx){
+    var row = S.co[k]; if (!row) return;
+    var base = (S.history[k] && S.history[k].trips) || 1;
+    var w = idx === 0 ? 1 : 0.5;  // first key (most recently added) matters most
+    for (var o in row) {
+      if (!S.history[o]) continue;
+      var it = onList(o); if (it) continue;
+      var conf = row[o] / base;                  // P(o | k)
+      score[o] = (score[o] || 0) + w * (conf + 0.1 * Math.log(1 + row[o]));
+    }
+  });
+  return Object.keys(score).map(function(k){ return { k:k, h:S.history[k], s:score[k] }; })
+    .sort(function(a, b){ return b.s - a.s; }).slice(0, limit || 6);
+}
+function usuals(){
+  var trips = S.trips.slice(-5), picks = [];
+  if (trips.length >= 3) {
+    var need = Math.ceil(trips.length * 0.5), cnt = {};
+    trips.forEach(function(t){ t.items.forEach(function(k){ cnt[k] = (cnt[k] || 0) + 1; }); });
+    picks = Object.keys(cnt).filter(function(k){ return cnt[k] >= need && S.history[k]; })
+      .sort(function(a, b){ return cnt[b] - cnt[a] || freq(S.history[b]) - freq(S.history[a]); });
+  }
+  if (!picks.length) { // short history: top items by frequency
+    var all = Object.keys(S.history).sort(function(a, b){ return freq(S.history[b]) - freq(S.history[a]) || lastSeen(S.history[b]) - lastSeen(S.history[a]); });
+    var repeat = all.filter(function(k){ var h = S.history[k]; return h.bought + h.added >= 2 || h.trips >= 1; });
+    picks = (repeat.length ? repeat : all).slice(0, 8);
+  }
+  return picks.filter(function(k){ return !onList(k); });
+}
+function addUsuals(){
+  if (!Object.keys(S.history).length) { toast("No history yet — finish a trip or two first"); return; }
+  var ks = usuals();
+  if (!ks.length) { toast("Your usuals are already on the list"); return; }
+  var before = S.list.slice(), hist = JSON.stringify(S.history);
+  ks.slice().reverse().forEach(function(k){ addItem(S.history[k].name, ""); });
+  flashId = null; lastAddedKey = null;
+  save(); render();
+  toast("Added " + ks.length + " usual" + (ks.length > 1 ? "s" : ""), "Undo", function(){ S.list = before; S.history = JSON.parse(hist); save(); render(); });
+}
+
+/* ---------------- dates ---------------- */
+function ago(t){
+  if (!t) return "";
+  var d0 = new Date(); d0.setHours(0,0,0,0);
+  var d1 = new Date(t); d1.setHours(0,0,0,0);
+  var days = Math.round((d0 - d1) / DAY);
+  if (days <= 0) return "today"; if (days === 1) return "yesterday"; if (days < 7) return days + " days ago";
+  var dt = new Date(t), opts = { month:"short", day:"numeric" };
+  if (dt.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+  return dt.toLocaleDateString(undefined, opts);
+}
+
+/* ---------------- rendering ---------------- */
+var $ = function(id){ return document.getElementById(id); };
+var flashId = null;
+var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function itemHTML(it){
+  var h = S.history[norm(it.name)];
+  var meta = "";
+  if (!it.checked && h && h.lastBought) meta = "Last bought " + ago(h.lastBought);
+  return '<div class="item' + (it.checked ? " checked" : "") + (it.id === flashId ? " flash" : "") + '" data-id="' + it.id + '">' +
+    '<div class="del-bg">Delete</div>' +
+    '<div class="row"><button class="tapzone" data-act="toggle" aria-label="' + (it.checked ? "Uncheck " : "Check off ") + esc(it.name) + '">' +
+    '<span class="check">' + CHECK + '</span><span class="label"><span class="name">' + esc(it.name) + '</span>' + (meta ? '<span class="meta">' + meta + '</span>' : "") + '</span>' +
+    (it.qty ? '<span class="qtag">' + esc(it.qty) + '</span>' : "") + '</button>' +
+    '<button class="x" data-act="del" aria-label="Delete ' + esc(it.name) + '">×</button></div></div>';
+}
+function renderList(){
+  var open = S.list.filter(function(i){ return !i.checked; }).sort(function(a, b){ return b.addedAt - a.addedAt; });
+  var done = S.list.filter(function(i){ return i.checked; }).sort(function(a, b){ return b.checkedAt - a.checkedAt; });
+  var html = "";
+  if (!S.list.length) {
+    var hasHist = Object.keys(S.history).length > 0;
+    html = '<div class="empty"><div class="big">🧺</div><p><b>Nothing on the list</b></p><p>' +
+      (hasHist ? 'Tap <b>✨ Add my usuals</b> or start typing — suggestions come from your history.' : 'Type an item above to add it. The app learns what you buy after each trip.') + '</p></div>';
+  } else {
+    if (open.length) html += '<div class="group" id="openGroup">' + open.map(itemHTML).join("") + '</div>';
+    else html += '<div class="empty" style="padding:18px"><p>🎉 Everything checked off</p></div>';
+    if (done.length) html += '<div class="ghead">In the cart · ' + done.length + '</div><div class="group" id="doneGroup">' + done.map(itemHTML).join("") + '</div>';
+  }
+  $("listWrap").innerHTML = html;
+  $("listActions").hidden = !done.length;
+  $("listSub").textContent = !S.list.length ? "Your list is empty" : open.length + " to get" + (done.length ? " · " + done.length + " in cart" : "");
+  $("usualsBtn").hidden = !Object.keys(S.history).length;
+  var b = $("tabBadge"); b.hidden = !open.length; b.textContent = open.length;
+  flashId = null;
+}
+function renderSuggestions(){
+  var q = $("itemInput").value, chips = [], label = "";
+  if (norm(q)) {
+    chips = suggest(q, 8); label = "From your history";
+  } else {
+    var keys = [];
+    if (lastAddedKey) keys.push(lastAddedKey);
+    S.list.filter(function(i){ return !i.checked; }).sort(function(a, b){ return b.addedAt - a.addedAt; })
+      .forEach(function(i){ var k = norm(i.name); if (keys.indexOf(k) < 0) keys.push(k); });
+    chips = together(keys.slice(0, 6), 6);
+    if (chips.length) {
+      var anchor = lastAddedKey && S.co[lastAddedKey] && S.history[lastAddedKey] ? S.history[lastAddedKey].name : null;
+      label = anchor ? "Often bought with " + anchor : "Frequently bought together";
+    }
+  }
+  $("suggWrap").hidden = !chips.length;
+  $("suggLabel").textContent = label;
+  $("suggChips").innerHTML = chips.map(function(c){
+    return '<button class="chip" data-k="' + esc(c.k) + '"><span class="plus">+</span><b>' + esc(c.h.name) + '</b></button>';
+  }).join("");
+}
+var histSort = "freq", histEditing = false;
+function renderHistory(){
+  var q = norm($("histSearch").value);
+  var keys = Object.keys(S.history);
+  $("histSub").textContent = keys.length ? keys.length + " items · " + S.trips.length + " trip" + (S.trips.length === 1 ? "" : "s") : "";
+  var rows = keys.map(function(k){ return { k:k, h:S.history[k], m: q ? matchScore(q, S.history[k].name) : 1 }; })
+    .filter(function(r){ return r.m > 0; });
+  rows.sort(histSort === "recent"
+    ? function(a, b){ return lastSeen(b.h) - lastSeen(a.h); }
+    : function(a, b){ return (q ? b.m - a.m : 0) || freq(b.h) - freq(a.h) || lastSeen(b.h) - lastSeen(a.h); });
+  $("histEdit").hidden = !keys.length; $("histEdit").textContent = histEditing ? "Done" : "Edit";
+  if (!keys.length) {
+    histEditing = false;
+    $("histWrap").innerHTML = '<div class="empty"><div class="big">🕘</div><p><b>No history yet</b></p><p>Items you add and check off show up here, most-bought first. Tap one to put it back on the list.</p></div>';
+    return;
+  }
+  if (!rows.length) { $("histWrap").innerHTML = '<div class="empty"><p>No matches</p></div>'; return; }
+  $("histWrap").innerHTML = '<div class="group">' + rows.map(function(r, i){
+    var h = r.h, it = onList(r.k), bits = [];
+    bits.push("Bought " + h.bought + "×");
+    if (h.trips) bits.push(h.trips + " trip" + (h.trips > 1 ? "s" : ""));
+    bits.push(h.lastBought ? "last " + ago(h.lastBought) : "added " + ago(h.lastAdded));
+    return '<button class="hrow" data-k="' + esc(r.k) + '"><span class="rank">' + (histSort === "freq" && !q ? i + 1 : "•") + '</span>' +
+      '<span class="label"><span class="name">' + esc(h.name) + '</span><span class="meta">' + bits.join(" · ") + '</span></span>' +
+      (histEditing ? '<span class="hadd" style="color:var(--danger)">Remove</span>' : '<span class="hadd' + (it && !it.checked ? " on" : "") + '">' + (it && !it.checked ? "On list ✓" : "+ Add") + '</span>') + '</button>';
+  }).join("") + '</div><div class="note" style="margin-bottom:10px">Tap an item to add it back to your list.</div>';
+}
+function renderSettings(){
+  $("stItems").textContent = Object.keys(S.history).length;
+  $("stTrips").textContent = S.trips.length;
+  $("stList").textContent = S.list.length;
+  $("stCodes").textContent = Object.keys(S.barcodes).length;
+}
+var view = "list";
+function render(){
+  renderList(); renderSuggestions();
+  if (view === "history") renderHistory();
+  if (view === "settings") renderSettings();
+}
+function show(v){
+  view = v;
+  document.querySelectorAll(".view").forEach(function(s){ s.classList.toggle("active", s.id === "view-" + v); });
+  document.querySelectorAll("nav.tabs button").forEach(function(b){ b.classList.toggle("on", b.dataset.view === v); });
+  document.body.classList.toggle("on-list", v === "list");
+  render(); window.scrollTo(0, 0);
+}
+
+/* ---------------- toast ---------------- */
+var toastTimer = null, toastFn = null;
+function toast(msg, act, fn){
+  $("toastMsg").textContent = msg;
+  $("toastAct").hidden = !act; $("toastAct").textContent = act || ""; toastFn = fn || null;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ $("toast").classList.remove("show"); toastFn = null; }, act ? 4500 : 2600);
+}
+$("toastAct").addEventListener("click", function(){ var f = toastFn; toastFn = null; $("toast").classList.remove("show"); if (f) f(); });
+
+/* ---------------- events ---------------- */
+$("addForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var v = $("itemInput").value;
+  if (!v.trim()) { $("itemInput").blur(); return; }
+  addItem(v, $("qtyInput").value, { keepTyped:true });
+  $("itemInput").value = ""; $("qtyInput").value = "";
+  render();
+  $("itemInput").focus();
+});
+$("itemInput").addEventListener("input", renderSuggestions);
+// Keep the keyboard up when tapping a chip
+$("suggChips").addEventListener("pointerdown", function(e){ if (e.target.closest(".chip") && document.activeElement && document.activeElement.tagName === "INPUT") e.preventDefault(); });
+$("suggChips").addEventListener("click", function(e){
+  var c = e.target.closest(".chip"); if (!c) return;
+  var h = S.history[c.dataset.k]; if (!h) return;
+  addItem(h.name, $("qtyInput").value);
+  $("itemInput").value = ""; $("qtyInput").value = "";
+  render();
+});
+$("usualsBtn").addEventListener("click", addUsuals);
+$("clearBtn").addEventListener("click", clearChecked);
+$("doneBtn").addEventListener("click", doneShopping);
+
+// tap / swipe-to-delete on list rows
+var swipe = null;
+$("listWrap").addEventListener("pointerdown", function(e){
+  var item = e.target.closest(".item"); if (!item || e.target.closest(".x")) return;
+  swipe = { item:item, row:item.querySelector(".row"), x:e.clientX, y:e.clientY, dx:0, active:false, id:e.pointerId };
+});
+window.addEventListener("pointermove", function(e){
+  if (!swipe || e.pointerId !== swipe.id) return;
+  var dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (!swipe.active) {
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+    if (dx < -12 && Math.abs(dx) > Math.abs(dy)) { swipe.active = true; swipe.row.classList.add("drag"); swipe.item.classList.add("swiping"); }
+  }
+  if (swipe.active) { swipe.dx = Math.min(0, dx); swipe.row.style.transform = "translateX(" + swipe.dx + "px)"; }
+});
+function endSwipe(){
+  if (!swipe) return;
+  var s = swipe; swipe = null;
+  if (!s.active) return;
+  s.row.classList.remove("drag");
+  s.item.dataset.swiped = "1"; setTimeout(function(){ delete s.item.dataset.swiped; }, 350);
+  if (s.dx < -Math.min(110, s.item.offsetWidth * 0.3)) {
+    s.row.style.transform = "translateX(-100%)";
+    setTimeout(function(){ removeItem(s.item.dataset.id); }, 180);
+  } else { s.row.style.transform = ""; setTimeout(function(){ s.item.classList.remove("swiping"); }, 220); }
+}
+window.addEventListener("pointerup", endSwipe);
+window.addEventListener("pointercancel", endSwipe);
+$("listWrap").addEventListener("click", function(e){
+  var item = e.target.closest(".item"); if (!item || item.dataset.swiped) return;
+  var act = e.target.closest("[data-act]"); if (!act) return;
+  if (act.dataset.act === "del") removeItem(item.dataset.id);
+  else toggle(item.dataset.id);
+});
+
+// history
+$("histWrap").addEventListener("click", function(e){
+  var r = e.target.closest(".hrow"); if (!r) return;
+  var h = S.history[r.dataset.k]; if (!h) return;
+  if (histEditing) { forget(r.dataset.k); return; }
+  var it = onList(r.dataset.k);
+  if (it && !it.checked) { toast(h.name + " is already on your list"); return; }
+  addItem(h.name, ""); render(); renderHistory();
+  toast("Added " + h.name + " to your list");
+});
+$("histSearch").addEventListener("input", renderHistory);
+$("histEdit").addEventListener("click", function(){ histEditing = !histEditing; renderHistory(); });
+function forget(k){ // remove a history entry (e.g. a typo) and its bought-together links
+  var snap = JSON.stringify({ h:S.history, co:S.co });
+  var name = S.history[k].name;
+  delete S.history[k]; delete S.co[k];
+  for (var o in S.co) delete S.co[o][k];
+  save(); render(); renderHistory();
+  toast("Removed " + name + " from history", "Undo", function(){ var x = JSON.parse(snap); S.history = x.h; S.co = x.co; save(); render(); renderHistory(); });
+}
+$("histSort").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if (!b) return;
+  histSort = b.dataset.sort;
+  this.querySelectorAll("button").forEach(function(x){ x.classList.toggle("on", x === b); });
+  renderHistory();
+});
+document.querySelectorAll("nav.tabs button").forEach(function(b){ b.addEventListener("click", function(){ show(b.dataset.view); }); });
+
+/* ---------------- backup ---------------- */
+function backupJSON(){ return JSON.stringify({ app:"groceries", exportedAt:new Date().toISOString(), data:S }, null, 1); }
+function stamp(){ var d = new Date(), p = function(n){ return String(n).padStart(2, "0"); }; return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()); }
+$("exportBtn").addEventListener("click", function(){
+  var name = "groceries-backup-" + stamp() + ".json", json = backupJSON();
+  try {
+    var file = new File([json], name, { type:"application/json" });
+    if (navigator.canShare && navigator.canShare({ files:[file] }) && navigator.share) {
+      navigator.share({ files:[file], title:"Groceries backup" }).catch(function(){});
+      return;
+    }
+  } catch(e){}
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([json], { type:"application/json" })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast("Backup saved");
+});
+$("copyBtn").addEventListener("click", function(){
+  var json = backupJSON();
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(json).then(function(){ toast("Backup copied — paste it into Notes"); }, function(){ $("importText").value = json; toast("Couldn't copy — backup shown below"); });
+  else { $("importText").value = json; toast("Backup shown below — copy it"); }
+});
+function importData(text){
+  var obj;
+  try { obj = JSON.parse(text); } catch(e){ toast("That isn't valid JSON"); return false; }
+  var d = obj && obj.data ? obj.data : obj;
+  if (!d || d.v !== 1 || !Array.isArray(d.list) || typeof d.history !== "object") { toast("That doesn't look like a Groceries backup"); return false; }
+  if (!confirm("Replace this device's list and history with the backup?\n\n" + Object.keys(d.history).length + " history items · " + (d.trips || []).length + " trips · " + Object.keys(d.barcodes || {}).length + " barcodes")) return false;
+  S = { v:1, list:d.list, history:d.history, trips:d.trips || [], co:d.co || {}, barcodes:d.barcodes || {} };
+  lastAddedKey = null; save(); render(); toast("Backup restored");
+  return true;
+}
+$("importFileBtn").addEventListener("click", function(){ $("importFile").click(); });
+$("importFile").addEventListener("change", function(){
+  var f = this.files && this.files[0]; if (!f) return;
+  var r = new FileReader(); r.onload = function(){ importData(String(r.result)); $("importFile").value = ""; }; r.readAsText(f);
+});
+$("importTextBtn").addEventListener("click", function(){
+  var t = $("importText").value.trim(); if (!t) { toast("Paste a backup first"); return; }
+  if (importData(t)) $("importText").value = "";
+});
+$("wipeHistBtn").addEventListener("click", function(){
+  if (!confirm("Clear all history, trips and suggestions? Your current list stays.")) return;
+  S.history = {}; S.trips = []; S.co = {}; lastAddedKey = null; save(); render(); toast("History cleared");
+});
+$("wipeCodesBtn").addEventListener("click", function(){
+  if (!confirm("Forget all " + Object.keys(S.barcodes).length + " saved barcode links? You'll be asked to match them again next scan.")) return;
+  S.barcodes = {}; save(); render(); toast("Barcode links cleared");
+});
+$("wipeAllBtn").addEventListener("click", function(){
+  if (!confirm("Erase the list AND all history on this device? This can't be undone (export a backup first).")) return;
+  S = blank(); lastAddedKey = null; save(); render(); toast("Everything erased");
+});
+
+// sync if another tab changed data
+window.addEventListener("storage", function(e){ if (e.key === KEY) { S = load(); render(); } });
+
+/* ================= barcode scanning ================= */
+function gtinOk(d){ // mod-10 check digit used by EAN-8, UPC-A, EAN-13
+  var s = 0; for (var i = d.length - 2, w = 3; i >= 0; i--, w = 4 - w) s += (+d[i]) * w;
+  return (10 - s % 10) % 10 === +d[d.length - 1];
+}
+function upceToUpca(e){ // 8-digit UPC-E -> 12-digit UPC-A
+  var ns = e[0], x = e.slice(1, 7), c = e[7], l = x[5], body;
+  if (l <= "2") body = x[0] + x[1] + l + "0000" + x[2] + x[3] + x[4];
+  else if (l === "3") body = x[0] + x[1] + x[2] + "00000" + x[3] + x[4];
+  else if (l === "4") body = x[0] + x[1] + x[2] + x[3] + "00000" + x[4];
+  else body = x[0] + x[1] + x[2] + x[3] + x[4] + "0000" + l;
+  return ns + body + c;
+}
+function normCode(text, format){
+  var d = String(text || "").replace(/\D/g, "");
+  var isE = format === "UPC_E" || format === 15; // ZXing.BarcodeFormat.UPC_E
+  if (d.length === 8 && (isE || (!gtinOk(d) && (d[0] === "0" || d[0] === "1")))) {
+    var a = upceToUpca(d); return gtinOk(a) ? "0" + a : null;
+  }
+  if (d.length === 7 && (d[0] === "0" || d[0] === "1")) return null;
+  if (d.length === 12) return gtinOk(d) ? "0" + d : null;          // UPC-A -> EAN-13 form
+  if (d.length === 13 || d.length === 8) return gtinOk(d) ? d : null;
+  if (d.length === 14 && d[0] === "0") return gtinOk(d) ? d.slice(1) : null;
+  return null;
+}
+function singular(t){ return t.length > 3 && /ies$/.test(t) ? t.slice(0, -3) + "y" : t.length > 3 && /(ses|xes|ches|shes|oes)$/.test(t) ? t.slice(0, -2) : t.length > 3 && /s$/.test(t) && !/ss$/.test(t) ? t.slice(0, -1) : t; }
+var STOP = { "the":1, "and":1, "of":1, "with":1, "a":1, "in":1, "for":1, "oz":1, "fl":1, "lb":1, "g":1, "kg":1, "ml":1, "l":1, "pack":1, "ct":1 };
+function toks(s){ return norm(s).split(/[\s\-&.,]+/).filter(function(t){ return t && !STOP[t] && !/^\d+$/.test(t); }).map(singular); }
+function productMatch(itemName, prodText){
+  var it = toks(itemName), pr = toks(prodText); if (!it.length || !pr.length) return 0;
+  var tot = 0;
+  it.forEach(function(t){
+    var best = 0;
+    pr.forEach(function(p){
+      var s = 0;
+      if (t === p) s = 1;
+      else if (t.length >= 3 && p.length >= 3 && (p.indexOf(t) === 0 || t.indexOf(p) === 0)) s = 0.8;
+      else if (t.length >= 4 && p.indexOf(t) > 0) s = 0.7;        // "milk" in "buttermilk"
+      else if (t.length >= 4 && p.length >= 4 && dist(t, p) <= 1) s = 0.6;
+      best = Math.max(best, s);
+    });
+    tot += best;
+  });
+  return tot / it.length;
+}
+function linkCode(code, name, product){
+  S.barcodes[code] = { k: norm(name), name: name, product: product || (S.barcodes[code] && S.barcodes[code].product) || "", at: now() };
+}
+function checkOffKey(name){ // check item off (adding it first if needed). returns "checked" | "already" | "added"
+  var k = norm(name), it = onList(k), how = "checked";
+  if (!it) { addItem(name, ""); it = onList(k); how = "added"; }
+  if (it.checked) return "already";
+  it.checked = true; it.checkedAt = now(); recordBought(it); flashId = null;
+  save(); return how;
+}
+function lookupProduct(code){
+  if (navigator.onLine === false) return Promise.resolve({ status:"offline" });
+  var ctl = window.AbortController ? new AbortController() : null;
+  var t = setTimeout(function(){ if (ctl) ctl.abort(); }, 7000);
+  return fetch("https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,product_name_en,generic_name,generic_name_en,brands,quantity",
+      { signal: ctl ? ctl.signal : undefined, headers: { "Accept": "application/json" } })
+    .then(function(r){ if (r.status === 404) return { status:0 }; if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+    .then(function(j){
+      clearTimeout(t);
+      var p = j && j.status === 1 && j.product;
+      if (!p) return { status:"notfound" };
+      var name = String(p.product_name_en || p.product_name || p.generic_name_en || p.generic_name || "").trim();
+      var brand = String(p.brands || "").split(",")[0].trim();
+      if (!name && !brand) return { status:"notfound" };
+      return { status:"found", name:name, brand:brand, quantity:String(p.quantity || "").trim(), generic:String(p.generic_name_en || p.generic_name || "") };
+    })
+    .catch(function(){ clearTimeout(t); return { status: navigator.onLine === false ? "offline" : "error" }; });
+}
+
+var SC = { open:false, stream:null, timer:null, reader:null, paused:false, cand:null, candN:0, lastCode:null, lastAt:0, pk:null, feedTimer:null, lastLinked:null };
+var canvas = document.createElement("canvas"), cctx = null;
+var audioCtx = null;
+function beep(ok){
+  try {
+    if (!audioCtx) return;
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = ok ? 1320 : 520; o.type = "sine";
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (ok ? 0.12 : 0.25));
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.3);
+  } catch(e){}
+}
+function buzz(ms){ try { if (navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+function hit(){ var f = $("finder"); f.classList.add("hit"); setTimeout(function(){ f.classList.remove("hit"); }, 450); }
+function feed(msg, ok, wrongCode){
+  $("scanFeed").hidden = false; $("scanMsg").textContent = msg; $("scanFeed").classList.toggle("ok", !!ok);
+  $("scanWrong").hidden = !wrongCode; SC.lastLinked = wrongCode || null;
+  clearTimeout(SC.feedTimer); SC.feedTimer = setTimeout(function(){ $("scanFeed").hidden = true; SC.lastLinked = null; }, wrongCode ? 6000 : 3500);
+}
+function scanLeft(){
+  var open = S.list.filter(function(i){ return !i.checked; }).length;
+  $("scanLeft").textContent = open ? open + " left to get" : (S.list.length ? "All checked off 🎉" : "List is empty");
+}
+function loadZXing(){
+  if (window.ZXing) return Promise.resolve();
+  return new Promise(function(res, rej){
+    var s = document.createElement("script"); s.src = "vendor/zxing.min.js"; s.onload = res; s.onerror = function(){ rej(new Error("decoder failed to load")); };
+    document.head.appendChild(s);
+  });
+}
+function makeReader(){
+  var Z = window.ZXing, hints = new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+  hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  var r = new Z.MultiFormatReader(); r.setHints(hints); return r;
+}
+function openScanner(){
+  if (SC.open) return;
+  SC.open = true; SC.paused = false; SC.cand = null; SC.candN = 0; SC.lastCode = null;
+  $("scanner").hidden = false; $("pickerBack").hidden = true; $("scanFeed").hidden = true;
+  $("scanStatus").textContent = "Starting camera…"; scanLeft();
+  try { var AC = window.AudioContext || window.webkitAudioContext; if (AC) { audioCtx = audioCtx || new AC(); if (audioCtx.resume) audioCtx.resume(); } } catch(e){}
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $("scanStatus").textContent = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1"
+      ? "This browser can't open the camera. Type the barcode number below." : "Camera needs a secure (https://) page. Type the barcode number below.";
+    return;
+  }
+  loadZXing().then(function(){ SC.reader = makeReader(); }).catch(function(){ $("scanStatus").textContent = "Couldn't load the barcode decoder. Type the number below."; });
+  navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:"environment" }, width:{ ideal:1280 }, height:{ ideal:720 } } })
+    .then(function(stream){
+      if (!SC.open) { stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+      SC.stream = stream;
+      var v = $("scanVideo"); v.srcObject = stream; v.setAttribute("playsinline", ""); v.muted = true;
+      var p = v.play(); if (p && p.catch) p.catch(function(){});
+      $("scanStatus").textContent = "Hold a barcode inside the box";
+      tick();
+    })
+    .catch(function(err){
+      var n = err && err.name;
+      $("scanStatus").textContent = n === "NotAllowedError" ? "Camera access was blocked. Allow it in Settings › Safari › Camera, or type the number below."
+        : n === "NotFoundError" ? "No camera found. Type the barcode number below." : "Couldn't start the camera. Type the barcode number below.";
+    });
+}
+function closeScanner(){
+  SC.open = false; clearTimeout(SC.timer);
+  if (SC.stream) SC.stream.getTracks().forEach(function(t){ t.stop(); });
+  SC.stream = null; $("scanVideo").srcObject = null;
+  $("scanner").hidden = true; $("pickerBack").hidden = true; SC.pk = null;
+  render();
+}
+function tick(){
+  if (!SC.open) return;
+  var v = $("scanVideo");
+  if (!SC.paused && SC.reader && v.readyState >= 2 && v.videoWidth) { try { decodeFrame(v); } catch(e){} }
+  SC.timer = setTimeout(tick, 90);
+}
+function decodeFrame(v){
+  var vw = v.videoWidth, vh = v.videoHeight;
+  var sw = Math.round(vw * 0.9), sh = Math.round(vh * (vw > vh ? 0.6 : 0.35)); // centre band
+  var sx = Math.round((vw - sw) / 2), sy = Math.round((vh - sh) / 2 - vh * 0.04);
+  sy = Math.max(0, Math.min(vh - sh, sy));
+  var scale = Math.min(1, 720 / sw), cw = Math.round(sw * scale), ch = Math.round(sh * scale);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; cctx = null; }
+  cctx = cctx || canvas.getContext("2d", { willReadFrequently:true });
+  cctx.drawImage(v, sx, sy, sw, sh, 0, 0, cw, ch);
+  var px = cctx.getImageData(0, 0, cw, ch).data, lum = new Uint8ClampedArray(cw * ch);
+  for (var i = 0, j = 0; j < lum.length; i += 4, j++) lum[j] = (px[i] * 77 + px[i+1] * 150 + px[i+2] * 29) >> 8;
+  var Z = window.ZXing, res;
+  try {
+    res = SC.reader.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, cw, ch))));
+  } catch(e){ return; } finally { try { SC.reader.reset(); } catch(e){} }
+  var fmt = res.getBarcodeFormat(), fname = Z.BarcodeFormat[fmt];
+  onDecoded(res.getText(), fname);
+}
+function onDecoded(text, format){
+  if (!SC.open || SC.paused) return;
+  var code = normCode(text, format); if (!code) return;
+  if (code === SC.cand) SC.candN++; else { SC.cand = code; SC.candN = 1; }
+  if (SC.candN < 2) return;                                   // need two agreeing frames
+  var t = now();
+  if (code === SC.lastCode && t - SC.lastAt < 3000) { SC.lastAt = t; return; } // same item still in view
+  SC.lastCode = code; SC.lastAt = t;
+  handleBarcode(code);
+}
+function handleBarcode(code){
+  var link = S.barcodes[code];
+  if (link) {
+    var name = (S.history[link.k] && S.history[link.k].name) || link.name;
+    var how = checkOffKey(name);
+    link.at = now(); save();
+    hit(); buzz(how === "already" ? [40, 60, 40] : 70); beep(how !== "already");
+    feed(how === "already" ? name + " is already in the cart" : how === "added" ? "✓ " + name + " — added & checked off" : "✓ " + name + " — checked off", how !== "already", code);
+    scanLeft(); renderList();
+    return;
+  }
+  hit(); buzz(40); beep(true);
+  openPicker(code);
+}
+function openPicker(code){
+  SC.paused = true;
+  var open = S.list.filter(function(i){ return !i.checked; }).sort(function(a, b){ return b.addedAt - a.addedAt; });
+  var pk = SC.pk = { code:code, items:open, sel:null, userPicked:false, prod:null };
+  $("pkCode").textContent = "Barcode " + code;
+  $("pkProd").innerHTML = '<span class="pb">Looking up product…</span>';
+  $("pkName").value = "";
+  $("pkMatchWrap").hidden = !open.length;
+  renderPickerList();
+  $("pickerBack").hidden = false;
+  lookupProduct(code).then(function(r){
+    if (SC.pk !== pk) return;
+    pk.prod = r;
+    if (r.status === "found") {
+      var title = r.name || r.brand;
+      $("pkProd").innerHTML = '<div class="pn">' + esc(title) + '</div><div class="pb">' + esc([r.brand && r.name ? r.brand : "", r.quantity].filter(Boolean).join(" · ") || "Open Food Facts") + '</div>';
+      if (!$("pkName").value) $("pkName").value = tidy(title);
+      if (!pk.userPicked) {
+        var text = [r.name, r.brand, r.generic].join(" "), best = null, bs = 0;
+        pk.items.forEach(function(it){ var s = productMatch(it.name, text); if (s > bs) { bs = s; best = it; } });
+        pk.sel = bs >= 0.5 ? best.id : null; pk.best = pk.sel;
+        renderPickerList();
+      }
+    } else {
+      $("pkProd").innerHTML = '<span class="pb">' + (r.status === "notfound" ? "Not found in Open Food Facts — pick the item or type a name." : r.status === "offline" ? "You're offline — couldn't look this up. Pick the item or type a name." : "Lookup failed — pick the item or type a name.") + '</span>';
+    }
+  });
+}
+function renderPickerList(){
+  var pk = SC.pk; if (!pk) return;
+  $("pkList").innerHTML = pk.items.map(function(it){
+    return '<button class="opt' + (pk.sel === it.id ? " sel" : "") + '" data-id="' + it.id + '"><span class="radio"></span><span>' + esc(it.name) + (it.qty ? ' <span class="meta">· ' + esc(it.qty) + '</span>' : "") + '</span>' +
+      (pk.best === it.id ? '<span class="best">Best match</span>' : "") + '</button>';
+  }).join("");
+  $("pkMatch").disabled = !pk.sel;
+}
+function closePicker(msg, ok, code){
+  $("pickerBack").hidden = true; SC.pk = null;
+  SC.lastAt = now(); SC.cand = null; SC.candN = 0; SC.paused = false;
+  if (msg) feed(msg, ok, code);
+  scanLeft(); renderList();
+}
+$("pkList").addEventListener("click", function(e){
+  var b = e.target.closest(".opt"); if (!b || !SC.pk) return;
+  SC.pk.sel = SC.pk.sel === b.dataset.id ? null : b.dataset.id; SC.pk.userPicked = true; renderPickerList();
+});
+$("pkMatch").addEventListener("click", function(){
+  var pk = SC.pk; if (!pk || !pk.sel) return;
+  var it = find(pk.sel); if (!it) return;
+  linkCode(pk.code, it.name, pk.prod && pk.prod.name); checkOffKey(it.name); save();
+  buzz(70); beep(true);
+  closePicker("✓ " + it.name + " — checked off & barcode saved", true, pk.code);
+});
+function pickerAdd(){
+  var pk = SC.pk; if (!pk) return;
+  var name = tidy(parseEntry($("pkName").value, "").name);
+  if (!name) { $("pkName").focus(); $("pkName").placeholder = "Type a name first"; return; }
+  linkCode(pk.code, name, pk.prod && pk.prod.name); checkOffKey(name); save();
+  buzz(70); beep(true);
+  closePicker("✓ " + name + " — added, checked off & saved", true, pk.code);
+}
+$("pkAdd").addEventListener("click", pickerAdd);
+$("pkName").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); pickerAdd(); } });
+$("pkSkip").addEventListener("click", function(){ closePicker(); });
+$("scanWrong").addEventListener("click", function(){
+  var code = SC.lastLinked, link = code && S.barcodes[code]; if (!link) return;
+  var it = onList(link.k); if (it && it.checked) { it.checked = false; it.checkedAt = 0; unrecordBought(it); }
+  delete S.barcodes[code]; save();
+  $("scanFeed").hidden = true;
+  openPicker(code);
+});
+$("manualForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  var code = normCode($("manualCode").value);
+  if (!code) { feed("That doesn't look like a valid UPC/EAN number", false); beep(false); return; }
+  $("manualCode").value = ""; $("manualCode").blur();
+  SC.lastCode = code; SC.lastAt = now();
+  handleBarcode(code);
+});
+$("scanBtn").addEventListener("click", openScanner);
+$("scanDone").addEventListener("click", closeScanner);
+document.addEventListener("visibilitychange", function(){ if (document.hidden && SC.open) closeScanner(); });
+
+document.body.classList.add("on-list");
+render();
+window.__groceries = { state:function(){ return S; }, suggest:suggest, together:together, usuals:usuals, matchScore:matchScore,
+  scan:function(code, fmt){ var c = normCode(code, fmt); if (c) handleBarcode(c); return c; }, decoded:onDecoded, normCode:normCode, productMatch:productMatch, openScanner:openScanner };
+
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+}
+})();
+</script>
+</body>
+</html>
