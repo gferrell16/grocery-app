@@ -1,6 +1,6 @@
 // Offline cache for Groceries. Serves the app from cache instantly (works with no signal in the store)
 // and refreshes the cache in the background. Cross-origin requests (Open Food Facts lookups) are not cached.
-var CACHE = "groceries-v1";
+var CACHE = "groceries-v2";
 var ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./vendor/zxing.min.js"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(ASSETS); }).then(function(){ return self.skipWaiting(); }));
