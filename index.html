@@ -127,12 +127,13 @@ nav.tabs button.on{color:var(--accent)}
 nav.tabs svg{width:26px;height:26px}
 .badge{position:absolute;margin-left:22px;margin-top:-4px;background:var(--danger);color:#fff;font-size:11px;border-radius:9px;min-width:18px;height:18px;line-height:18px;padding:0 5px}
 /* toast */
-.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(76px + env(safe-area-inset-bottom));z-index:20;
+.toast{position:fixed;left:16px;right:16px;transform:translateY(20px);bottom:calc(76px + env(safe-area-inset-bottom));z-index:20;
   background:rgba(40,40,42,.96);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:12px;
-  font-size:15px;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+  font-size:15px;max-width:568px;margin:0 auto;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 body.on-list .toast{bottom:calc(142px + env(safe-area-inset-bottom))}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
-.toast button{color:#7ee2a0;font-weight:700;min-height:36px;padding:0 8px}
+.toast.show{opacity:1;transform:translateY(0);pointer-events:auto}
+.toast #toastMsg{flex:1;min-width:0;line-height:1.3}
+.toast button{flex:none;color:#7ee2a0;font-weight:700;min-height:36px;padding:0 8px}
 @keyframes flash{0%{background:var(--accent-soft)}100%{background:var(--card)}}
 .flash .row{animation:flash 1s ease}
 /* scan FAB */
@@ -328,6 +329,9 @@ function norm(s){ return String(s || "").toLowerCase().replace(/[’']/g, "").re
 function uid(){ return now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function tidy(s){ s = String(s || "").replace(/\s+/g, " ").trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function startsWithUnit(s){
+  return /^(oz|fl\.?\s*oz|lb|lbs|g|kg|ml|l|gal|pkg|pkgs|pk|pack|packs|package|packages|ct|count|doz|dozen|bag|bags|box|boxes|can|cans|bottle|bottles|jar|jars|bunch|bunches|loaf|loaves|stick|sticks|carton|cartons|roll|rolls|tub|tubs|bar|bars|head|heads)\b/i.test(String(s || "").trim());
+}
 
 /* ---------------- history ---------------- */
 function hEntry(name){
@@ -344,9 +348,11 @@ function onList(k){ for (var i = 0; i < S.list.length; i++) if (norm(S.list[i].n
 function parseEntry(text, qty){
   text = String(text || "").trim(); qty = String(qty || "").trim();
   if (!qty) {
-    var m = text.match(/^(\d+(?:\.\d+)?)\s*(?:x\s+)?(.+)$/i) || null;           // "2 milk", "2x milk"
+    var mx = text.match(/^(\d+(?:\.\d+)?)\s*x\s+(.+)$/i);                         // "2x milk", "2 x milk"
+    var m = !mx && text.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);                        // "2 milk" — space required so "8oz …" stays intact
     var m2 = text.match(/^(.+?)\s+(?:x\s*(\d+)|(\d+)\s*x)$/i);                    // "milk x2", "milk 2x"
-    if (m && isNaN(Number(m[2]))) { qty = m[1]; text = m[2]; }
+    if (mx && isNaN(Number(mx[2]))) { qty = mx[1]; text = mx[2]; }
+    else if (m && isNaN(Number(m[2])) && !startsWithUnit(m[2])) { qty = m[1]; text = m[2]; }
     else if (m2) { qty = m2[2] || m2[3]; text = m2[1]; }
   }
   return { name: tidy(text), qty: qty };
@@ -505,6 +511,81 @@ function addUsuals(){
   flashId = null; lastAddedKey = null;
   save(); render();
   toast("Added " + ks.length + " usual" + (ks.length > 1 ? "s" : ""), "Undo", function(){ S.list = before; S.history = JSON.parse(hist); save(); render(); });
+}
+
+/* ---------------- add items from a shared link ---------------- */
+function pushImportValue(out, v){
+  v = String(v || "").trim();
+  if (!v) return;
+  if (v.charAt(0) === "[") {
+    try {
+      var arr = JSON.parse(v);
+      if (Array.isArray(arr)) { arr.forEach(function(x){ pushImportValue(out, x); }); return; }
+    } catch(e){}
+  }
+  if (/[\n\r|]/.test(v)) { v.split(/[\n\r|]+/).forEach(function(part){ pushImportValue(out, part); }); return; }
+  out.push(v);
+}
+function itemsFromLocation(){
+  var out = [];
+  try { new URLSearchParams(location.search).getAll("add").forEach(function(v){ pushImportValue(out, v); }); } catch(e){}
+  var hash = String(location.hash || "").replace(/^#/, "");
+  if (hash) {
+    try { new URLSearchParams(hash.charAt(0) === "?" ? hash.slice(1) : hash).getAll("add").forEach(function(v){ pushImportValue(out, v); }); } catch(e){}
+  }
+  return out;
+}
+function cleanImportURL(){
+  try {
+    var url = new URL(location.href);
+    url.searchParams.delete("add");
+    var hash = String(url.hash || "").replace(/^#/, "");
+    if (hash) {
+      var hp = new URLSearchParams(hash.charAt(0) === "?" ? hash.slice(1) : hash);
+      if (hp.has("add")) {
+        hp.delete("add");
+        var rest = hp.toString();
+        url.hash = rest ? rest : "";
+      }
+    }
+    var next = url.pathname + (url.search || "") + (url.hash || "");
+    history.replaceState(null, "", next);
+  } catch(e){}
+}
+function importToast(added, skipped){
+  if (added.length && skipped.length) {
+    return "Added " + added.length + " item" + (added.length > 1 ? "s" : "") + " · " +
+      (skipped.length === 1 ? skipped[0] + " already on list" : skipped.length + " already on list");
+  }
+  if (added.length === 1) return "Added " + added[0] + " to your list";
+  if (added.length) return "Added " + added.length + " items to your list";
+  if (skipped.length === 1) return skipped[0] + " is already on your list";
+  if (skipped.length) return "Those " + skipped.length + " items are already on your list";
+  return "";
+}
+function importFromLink(){
+  var raw = itemsFromLocation();
+  if (!raw.length) return;
+  cleanImportURL();
+  var before = S.list.slice(), hist = JSON.stringify(S.history);
+  var added = [], skipped = [], seen = {};
+  raw.forEach(function(text){
+    var e = parseEntry(text, ""); if (!e.name) return;
+    var k = norm(e.name); if (!k || seen[k]) return;
+    seen[k] = 1;
+    var existing = onList(k);
+    if (existing && !existing.checked) { skipped.push(existing.name); return; }
+    addItem(text, "", { keepTyped:true });
+    var it = onList(k);
+    added.push(it ? it.name : e.name);
+  });
+  flashId = null; lastAddedKey = added.length ? norm(added[added.length - 1]) : lastAddedKey;
+  if (added.length) save();
+  if (view !== "list") show("list"); else render();
+  var msg = importToast(added, skipped);
+  if (!msg) return;
+  if (added.length) toast(msg, "Undo", function(){ S.list = before; S.history = JSON.parse(hist); save(); render(); });
+  else toast(msg);
 }
 
 /* ---------------- dates ---------------- */
@@ -1054,7 +1135,11 @@ document.addEventListener("visibilitychange", function(){ if (document.hidden &&
 
 document.body.classList.add("on-list");
 render();
+importFromLink();
+window.addEventListener("hashchange", importFromLink);
+window.addEventListener("pageshow", function(e){ if (e.persisted) importFromLink(); });
 window.__groceries = { state:function(){ return S; }, suggest:suggest, together:together, usuals:usuals, matchScore:matchScore,
+  parseEntry:parseEntry, importFromLink:importFromLink,
   scan:function(code, fmt){ var c = normCode(code, fmt); if (c) handleBarcode(c); return c; }, decoded:onDecoded, normCode:normCode, productMatch:productMatch, openScanner:openScanner };
 
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
