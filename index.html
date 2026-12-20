@@ -45,10 +45,10 @@ main{max-width:600px;margin:0 auto;padding:0 16px calc(150px + env(safe-area-ins
 .top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding:14px 4px 6px}
 h1{font-size:34px;line-height:1.1;font-weight:700;letter-spacing:.3px;margin:0}
 .sub{color:var(--muted);font-size:15px;margin:2px 4px 8px}
-.top-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;padding-bottom:2px}
 .pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:999px;
   background:var(--accent-soft);color:var(--accent);font-weight:600;font-size:15px;white-space:nowrap}
 .pill:active{opacity:.6}
+.add-extra{display:flex;justify-content:flex-end;padding:8px 2px 2px}
 /* add bar */
 .addbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 4px;margin:0 -16px;padding-left:16px;padding-right:16px;
   padding-top:max(8px, env(safe-area-inset-top));margin-top:calc(-1 * env(safe-area-inset-top))}
@@ -206,10 +206,7 @@ textarea.paste-text{display:block;width:100%;min-height:220px;border:0;outline:0
   <section id="view-list" class="view active">
     <div class="top">
       <h1>Groceries</h1>
-      <div class="top-actions">
-        <button class="pill" id="pasteBtn" aria-label="Paste a list">Paste list</button>
-        <button class="pill" id="usualsBtn" aria-label="Add my usuals">✨ Add my usuals</button>
-      </div>
+      <button class="pill" id="usualsBtn" aria-label="Add my usuals">✨ Add my usuals</button>
     </div>
     <div class="sub" id="listSub">Your list is empty</div>
     <div class="addbar">
@@ -218,6 +215,9 @@ textarea.paste-text{display:block;width:100%;min-height:220px;border:0;outline:0
         <label class="field qty"><input id="qtyInput" type="text" placeholder="Qty" enterkeyhint="done" autocorrect="off" aria-label="Quantity (optional)"></label>
         <button class="addbtn" type="submit" aria-label="Add">+</button>
       </form>
+      <div class="add-extra">
+        <button class="pill" id="pasteBtn" aria-label="Paste a list">Paste list</button>
+      </div>
       <div id="suggWrap" hidden>
         <div class="sugg-label" id="suggLabel">Suggestions</div>
         <div class="chips" id="suggChips"></div>
